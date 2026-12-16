@@ -3,29 +3,17 @@ package com.maliyar.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.FabPosition
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
@@ -34,48 +22,68 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.maliyar.app.ui.budget.BudgetScreen
+import com.maliyar.app.ui.budget.BudgetViewModel
+import com.maliyar.app.ui.components.GlassBottomBar
+import com.maliyar.app.ui.components.GlassFab
+import com.maliyar.app.ui.components.GlassTopBar
+import com.maliyar.app.ui.components.MainTab
+import com.maliyar.app.ui.components.MaliyarGlassBackground
 import com.maliyar.app.ui.dashboard.DashboardScreen
 import com.maliyar.app.ui.dashboard.DashboardViewModel
 import com.maliyar.app.ui.editor.EditorViewModel
 import com.maliyar.app.ui.editor.TransactionEditorSheet
+import com.maliyar.app.ui.recurring.RecurringScreen
+import com.maliyar.app.ui.recurring.RecurringViewModel
+import com.maliyar.app.ui.reports.ReportsScreen
+import com.maliyar.app.ui.reports.ReportsViewModel
 import com.maliyar.app.ui.settings.SettingsScreen
 import com.maliyar.app.ui.settings.SettingsViewModel
 import com.maliyar.app.ui.transactions.TransactionsScreen
 import com.maliyar.app.ui.transactions.TransactionsViewModel
+import com.maliyar.app.util.Jalali
+import com.styropyr0.prismal.sources.prismalGlassLayer
+import com.styropyr0.prismal.sources.rememberPrismalGlassLayer
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
-enum class MainTab(val label: String, val icon: ImageVector) {
-    DASHBOARD("داشبورد", Icons.Rounded.Home),
-    TRANSACTIONS("تراکنش‌ها", Icons.AutoMirrored.Rounded.ReceiptLong),
-    SETTINGS("تنظیمات", Icons.Rounded.Settings),
-}
+private enum class SubScreen { SETTINGS, RECURRING }
 
 @Composable
 fun MainScreen(factory: ViewModelProvider.Factory) {
     val dashboardVm: DashboardViewModel = viewModel(factory = factory)
     val transactionsVm: TransactionsViewModel = viewModel(factory = factory)
+    val budgetVm: BudgetViewModel = viewModel(factory = factory)
+    val reportsVm: ReportsViewModel = viewModel(factory = factory)
+    val recurringVm: RecurringViewModel = viewModel(factory = factory)
     val editorVm: EditorViewModel = viewModel(factory = factory)
     val settingsVm: SettingsViewModel = viewModel(factory = factory)
 
     val dashboardState by dashboardVm.state.collectAsStateWithLifecycle()
     val transactionsState by transactionsVm.state.collectAsStateWithLifecycle()
+    val budgetState by budgetVm.state.collectAsStateWithLifecycle()
+    val reportsState by reportsVm.state.collectAsStateWithLifecycle()
     val editorAccounts by editorVm.accounts.collectAsStateWithLifecycle()
     val editorCategories by editorVm.categories.collectAsStateWithLifecycle()
     val transactionsById by editorVm.transactionsById.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableStateOf(MainTab.DASHBOARD) }
+    var subScreen by rememberSaveable { mutableStateOf<SubScreen?>(null) }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
     var editingTxId by rememberSaveable { mutableLongStateOf(-1L) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val backdrop = rememberPrismalGlassLayer()
 
     fun showMessage(text: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
         scope.launch {
@@ -99,81 +107,166 @@ fun MainScreen(factory: ViewModelProvider.Factory) {
         editorOpen = true
     }
 
-    BackHandler(enabled = tab != MainTab.DASHBOARD) {
-        tab = MainTab.DASHBOARD
+    // Collected globally so automatic recurring generation on resume reports its count on any screen.
+    LaunchedEffect(recurringVm) {
+        recurringVm.messages.collect { showMessage(it) }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp,
-            ) {
-                MainTab.entries.forEach { item ->
-                    NavigationBarItem(
-                        selected = tab == item,
-                        onClick = { tab = item },
-                        icon = { Icon(item.icon, contentDescription = item.label) },
-                        label = { Text(item.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    )
-                }
+    // Generate due recurring transactions whenever the app comes to the foreground.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, recurringVm) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                recurringVm.generateDue()
             }
-        },
-        floatingActionButtonPosition = FabPosition.Center,
-        floatingActionButton = {
-            if (tab != MainTab.SETTINGS) {
-                FloatingActionButton(
-                    onClick = ::openAdd,
-                    shape = CircleShape,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp, pressedElevation = 8.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "ثبت تراکنش جدید",
-                        modifier = Modifier.size(28.dp),
-                    )
-                }
-            }
-        },
-    ) { padding ->
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    BackHandler(enabled = subScreen != null || tab != MainTab.DASHBOARD) {
+        when (subScreen) {
+            SubScreen.RECURRING -> subScreen = SubScreen.SETTINGS
+            SubScreen.SETTINGS -> subScreen = null
+            null -> tab = MainTab.DASHBOARD
+        }
+    }
+
+    val topTitle: String
+    val topSubtitle: String?
+    val topBack: (() -> Unit)?
+    val topSettings: (() -> Unit)?
+    when (subScreen) {
+        SubScreen.SETTINGS -> {
+            topTitle = "تنظیمات"
+            topSubtitle = "ظاهر، حساب‌ها، دسته‌بندی‌ها و پشتیبان‌گیری"
+            topBack = { subScreen = null }
+            topSettings = null
+        }
+        SubScreen.RECURRING -> {
+            topTitle = "تراکنش‌های تکرارشونده"
+            topSubtitle = "ثبت خودکار ماهانه"
+            topBack = { subScreen = SubScreen.SETTINGS }
+            topSettings = null
+        }
+        null -> {
+            topTitle = "مالیار"
+            topSubtitle = Jalali.formatFull(LocalDate.now())
+            topBack = null
+            topSettings = { subScreen = SubScreen.SETTINGS }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        // Full-screen aurora backdrop recorded as the Prismal glass layer sampled by the chrome.
+        MaliyarGlassBackground(
+            modifier = Modifier
+                .fillMaxSize()
+                .prismalGlassLayer(backdrop),
+        )
+
+        // Screen content sits above the backdrop but is not recorded into it.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .statusBarsPadding()
+                .padding(top = 70.dp),
         ) {
-            when (tab) {
-                MainTab.DASHBOARD -> DashboardScreen(
-                    state = dashboardState,
-                    onSeeAll = { tab = MainTab.TRANSACTIONS },
-                    onAdd = ::openAdd,
-                    onEditTransaction = ::openEdit,
-                )
-
-                MainTab.TRANSACTIONS -> TransactionsScreen(
-                    state = transactionsState,
-                    onQueryChange = transactionsVm::setQuery,
-                    onFilterChange = transactionsVm::setFilter,
-                    onEdit = ::openEdit,
-                    onAdd = ::openAdd,
-                )
-
-                MainTab.SETTINGS -> SettingsScreen(
+            when (subScreen) {
+                SubScreen.SETTINGS -> SettingsScreen(
                     vm = settingsVm,
                     onMessage = { showMessage(it) },
+                    onOpenRecurring = { subScreen = SubScreen.RECURRING },
                 )
+                SubScreen.RECURRING -> RecurringScreen(vm = recurringVm)
+                null -> when (tab) {
+                    MainTab.DASHBOARD -> DashboardScreen(
+                        state = dashboardState,
+                        onSeeAll = { tab = MainTab.TRANSACTIONS },
+                        onAdd = ::openAdd,
+                        onEditTransaction = ::openEdit,
+                        onOpenBudget = { tab = MainTab.BUDGET },
+                        onPreviousMonth = dashboardVm::previousMonth,
+                        onNextMonth = dashboardVm::nextMonth,
+                        onCurrentMonth = dashboardVm::goToCurrentMonth,
+                    )
+                    MainTab.TRANSACTIONS -> TransactionsScreen(
+                        state = transactionsState,
+                        onQueryChange = transactionsVm::setQuery,
+                        onTypeChange = transactionsVm::setType,
+                        onApplyFilters = transactionsVm::applyFilters,
+                        onClearExtraFilters = transactionsVm::clearExtraFilters,
+                        onEdit = ::openEdit,
+                        onAdd = ::openAdd,
+                    )
+                    MainTab.BUDGET -> BudgetScreen(
+                        state = budgetState,
+                        onPreviousMonth = budgetVm::previousMonth,
+                        onNextMonth = budgetVm::nextMonth,
+                        onCurrentMonth = budgetVm::goToCurrentMonth,
+                        onSetBudget = budgetVm::setBudget,
+                        onRemoveBudget = budgetVm::removeBudget,
+                    )
+                    MainTab.REPORTS -> ReportsScreen(
+                        state = reportsState,
+                        messages = reportsVm.messages,
+                        onPresetSelect = reportsVm::selectPreset,
+                        onStartDateChange = reportsVm::setStartDate,
+                        onEndDateChange = reportsVm::setEndDate,
+                        onExportPdf = reportsVm::exportPdf,
+                        onMessage = { showMessage(it) },
+                    )
+                }
             }
         }
+
+        GlassTopBar(
+            backdrop = backdrop,
+            title = topTitle,
+            subtitle = topSubtitle,
+            onBack = topBack,
+            onSettings = topSettings,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, top = 6.dp),
+        )
+
+        if (subScreen == null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+            ) {
+                GlassBottomBar(
+                    backdrop = backdrop,
+                    selectedTab = tab,
+                    onSelect = { tab = it },
+                )
+            }
+            GlassFab(
+                backdrop = backdrop,
+                onClick = ::openAdd,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 20.dp, bottom = 90.dp),
+            )
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    bottom = if (subScreen == null) 80.dp else 16.dp,
+                ),
+        )
     }
 
     if (editorOpen) {

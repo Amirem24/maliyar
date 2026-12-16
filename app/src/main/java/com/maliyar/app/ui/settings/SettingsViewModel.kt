@@ -9,6 +9,7 @@ import com.maliyar.app.data.CategoryEntity
 import com.maliyar.app.data.FinanceRepository
 import com.maliyar.app.data.SettingsRepository
 import com.maliyar.app.data.ThemeMode
+import com.maliyar.app.util.Fmt
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
@@ -59,7 +60,7 @@ class SettingsViewModel(
             val ok = repository.deleteAccount(account)
             notify(
                 if (ok) "حساب «${account.name}» حذف شد"
-                else "این حساب تراکنش دارد یا تنها حساب است و حذف نشد",
+                else "این حساب تراکنش یا قانون تکرارشونده دارد یا تنها حساب است و حذف نشد",
             )
         }
     }
@@ -88,7 +89,7 @@ class SettingsViewModel(
             }
             val ok = repository.deleteCategory(category)
             notify(
-                if (ok) "دسته حذف شد و تراکنش‌هایش به «سایر» منتقل شد"
+                if (ok) "دسته حذف شد و تراکنش‌ها و قوانین تکرارشونده‌اش به «سایر» منتقل شد"
                 else "حذف دسته ممکن نشد",
             )
         }
@@ -106,9 +107,18 @@ class SettingsViewModel(
 
     fun importBackup(uri: Uri) {
         viewModelScope.launch {
-            runCatching { backup.importJson(uri) }
-                .onSuccess { notify("پشتیبان با موفقیت بازیابی شد") }
-                .onFailure { notify("فایل پشتیبان معتبر نیست") }
+            runCatching {
+                backup.importJson(uri)
+                repository.generateDueRecurring()
+            }.onSuccess { generated ->
+                notify(
+                    if (generated > 0) {
+                        "پشتیبان بازیابی شد و ${Fmt.fa(generated)} تراکنش تکرارشونده ساخته شد"
+                    } else {
+                        "پشتیبان با موفقیت بازیابی شد"
+                    },
+                )
+            }.onFailure { notify("فایل پشتیبان معتبر نیست") }
         }
     }
 

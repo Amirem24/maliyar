@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +27,8 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.TextFields
@@ -67,6 +70,7 @@ import com.maliyar.app.util.Fmt
 fun SettingsScreen(
     vm: SettingsViewModel,
     onMessage: (String) -> Unit,
+    onOpenRecurring: () -> Unit,
 ) {
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
@@ -100,25 +104,11 @@ fun SettingsScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 10.dp, bottom = 120.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .navigationBarsPadding(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
     ) {
-        item {
-            Column(Modifier.padding(horizontal = 20.dp)) {
-                Text(
-                    text = "تنظیمات",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = "ظاهر، حساب‌ها، دسته‌بندی‌ها و پشتیبان‌گیری",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-
         // ---- Appearance ----
         item {
             SectionCard(title = "ظاهر") {
@@ -298,13 +288,25 @@ fun SettingsScreen(
             }
         }
 
+        // ---- Automation ----
+        item {
+            SectionCard(title = "خودکارسازی") {
+                ActionRow(
+                    icon = Icons.Rounded.Repeat,
+                    title = "تراکنش‌های تکرارشونده",
+                    subtitle = "قوانین ماهانه برای درآمد، هزینه و انتقال",
+                    onClick = onOpenRecurring,
+                )
+            }
+        }
+
         // ---- Data ----
         item {
             SectionCard(title = "داده‌ها") {
                 ActionRow(
                     icon = Icons.Rounded.Backup,
                     title = "پشتیبان‌گیری (JSON)",
-                    subtitle = "ذخیره کامل حساب‌ها، دسته‌ها و تراکنش‌ها",
+                    subtitle = "ذخیره کامل حساب‌ها، دسته‌ها، تراکنش‌ها، بودجه‌ها و قوانین تکرارشونده",
                     onClick = { exportJsonLauncher.launch("maliyar-backup.json") },
                 )
                 HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = dividerColor)
@@ -337,6 +339,12 @@ fun SettingsScreen(
                     icon = Icons.Rounded.Code,
                     title = "نرم‌افزار آزاد",
                     subtitle = "متن‌باز با لایسنس MIT؛ آزادانه استفاده کن و تغییر بده",
+                )
+                HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = dividerColor)
+                InfoRow(
+                    icon = Icons.Rounded.Layers,
+                    title = "جلوه شیشه‌ای PrismalAGSL",
+                    subtitle = "افکت شیشه مایع نوار بالا و پایین با کتابخانه PrismalAGSL — لایسنس MIT",
                 )
                 HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = dividerColor)
                 InfoRow(
@@ -374,7 +382,7 @@ fun SettingsScreen(
     deleteAccountTarget?.let { account ->
         ConfirmDialog(
             title = "حذف حساب «${account.name}»؟",
-            text = "حسابی که تراکنش دارد یا تنها حساب است حذف نمی‌شود. با حذف حساب، موجودی اولیه آن هم از بین می‌رود.",
+            text = "اگر حساب تراکنش (مبدأ یا مقصد انتقال) یا قانون تکرارشونده داشته باشد یا تنها حساب باشد حذف نمی‌شود. با حذف حساب، موجودی اولیه آن هم از بین می‌رود.",
             confirmLabel = "حذف",
             onConfirm = { vm.deleteAccount(account) },
             onDismiss = { deleteAccountTarget = null },
@@ -384,7 +392,7 @@ fun SettingsScreen(
     deleteCategoryTarget?.let { category ->
         ConfirmDialog(
             title = "حذف دسته «${category.name}»؟",
-            text = "تراکنش‌های این دسته به دسته «سایر» منتقل می‌شوند.",
+            text = "تراکنش‌ها و قوانین تکرارشونده این دسته به دسته «سایر» منتقل می‌شوند و بودجه ماهانه آن حذف می‌شود.",
             confirmLabel = "حذف",
             onConfirm = { vm.deleteCategory(category) },
             onDismiss = { deleteCategoryTarget = null },

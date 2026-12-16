@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /** Category icon key -> vector icon. Unknown keys fall back to a generic icon. */
@@ -44,9 +45,11 @@ val CategoryIcons: Map<String, ImageVector> = linkedMapOf(
     "phone" to Icons.Rounded.Smartphone,
     "gym" to Icons.Rounded.FitnessCenter,
     "pet" to Icons.Rounded.Pets,
+    "transfer" to Icons.Rounded.SwapHoriz,
     "other" to Icons.Rounded.Category,
 )
 
-val CategoryIconKeys: List<String> = CategoryIcons.keys.toList()
+/** Keys offered in the category editor (the transfer icon is reserved for transfers). */
+val CategoryIconKeys: List<String> = CategoryIcons.keys.filter { it != "transfer" }
 
 fun categoryIcon(key: String): ImageVector = CategoryIcons[key] ?: Icons.Rounded.Category

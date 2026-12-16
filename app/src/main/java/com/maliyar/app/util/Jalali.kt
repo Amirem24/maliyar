@@ -5,6 +5,26 @@ import java.time.LocalDate
 /** A date in the Solar Hijri (Jalali) calendar. */
 data class JDate(val year: Int, val month: Int, val day: Int)
 
+/** A month in the Solar Hijri calendar (month is 1-based). */
+data class JMonth(val year: Int, val month: Int) : Comparable<JMonth> {
+    override fun compareTo(other: JMonth): Int =
+        if (year != other.year) year.compareTo(other.year) else month.compareTo(other.month)
+
+    fun previous(): JMonth {
+        val (y, m) = Jalali.previousMonth(year, month)
+        return JMonth(y, m)
+    }
+
+    fun next(): JMonth {
+        val (y, m) = Jalali.nextMonth(year, month)
+        return JMonth(y, m)
+    }
+
+    fun range(): EpochRange = Jalali.monthRange(year, month)
+
+    fun label(): String = Jalali.monthLabel(year, month)
+}
+
 /** Inclusive start and exclusive end as epoch days. */
 data class EpochRange(val start: Long, val endExclusive: Long) {
     operator fun contains(day: Long): Boolean = day >= start && day < endExclusive
@@ -171,6 +191,42 @@ object Jalali {
         val (ny, nm) = nextMonth(jy, jm)
         val endExclusive = toGregorian(ny, nm, 1).toEpochDay()
         return EpochRange(start, endExclusive)
+    }
+
+    fun currentMonth(date: LocalDate = LocalDate.now()): JMonth {
+        val j = fromGregorian(date)
+        return JMonth(j.year, j.month)
+    }
+
+    fun monthOf(epochDay: Long): JMonth = currentMonth(LocalDate.ofEpochDay(epochDay))
+
+    /**
+     * First date on or after [onOrAfter] whose Jalali day-of-month equals [dayOfMonth]
+     * (clamped to the last day of shorter months).
+     */
+    fun nextOccurrence(dayOfMonth: Int, onOrAfter: LocalDate): LocalDate {
+        val day = dayOfMonth.coerceIn(1, 31)
+        val j = fromGregorian(onOrAfter)
+        val candidateDay = minOf(day, monthLength(j.year, j.month))
+        val candidate = toGregorian(j.year, j.month, candidateDay)
+        if (!candidate.isBefore(onOrAfter)) return candidate
+        val (ny, nm) = nextMonth(j.year, j.month)
+        return toGregorian(ny, nm, minOf(day, monthLength(ny, nm)))
+    }
+
+    /** The same recurring day in the Jalali month following [epochDay]. */
+    fun nextMonthOccurrence(epochDay: Long, dayOfMonth: Int): Long {
+        val day = dayOfMonth.coerceIn(1, 31)
+        val j = fromGregorian(LocalDate.ofEpochDay(epochDay))
+        val (ny, nm) = nextMonth(j.year, j.month)
+        return toGregorian(ny, nm, minOf(day, monthLength(ny, nm))).toEpochDay()
+    }
+
+    /** e.g. ۱ آذر ۱۴۰۵ تا ۳۰ آذر ۱۴۰۵ */
+    fun formatRange(startEpochDayInclusive: Long, endEpochDayInclusive: Long): String {
+        val start = LocalDate.ofEpochDay(minOf(startEpochDayInclusive, endEpochDayInclusive))
+        val end = LocalDate.ofEpochDay(maxOf(startEpochDayInclusive, endEpochDayInclusive))
+        return "${formatLong(start)} تا ${formatLong(end)}"
     }
 
     /** Human friendly day title used as transaction list header. */

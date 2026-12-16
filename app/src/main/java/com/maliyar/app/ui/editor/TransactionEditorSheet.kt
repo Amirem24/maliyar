@@ -56,6 +56,7 @@ import com.maliyar.app.data.AccountEntity
 import com.maliyar.app.data.CategoryEntity
 import com.maliyar.app.data.TYPE_EXPENSE
 import com.maliyar.app.data.TYPE_INCOME
+import com.maliyar.app.data.TYPE_TRANSFER
 import com.maliyar.app.data.TransactionEntity
 import com.maliyar.app.ui.components.CategoryBubble
 import com.maliyar.app.ui.components.ConfirmDialog
@@ -96,6 +97,13 @@ fun TransactionEditorSheet(
 }
 
 private val KEYPAD_KEYS = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "back")
+private val EDITOR_TYPES = listOf(TYPE_EXPENSE, TYPE_INCOME, TYPE_TRANSFER)
+
+private fun typeLabel(type: String): String = when (type) {
+    TYPE_INCOME -> "درآمد"
+    TYPE_TRANSFER -> "انتقال"
+    else -> "هزینه"
+}
 
 @Composable
 private fun EditorContent(
@@ -112,25 +120,37 @@ private fun EditorContent(
     var amountText by rememberSaveable { mutableStateOf(editing?.amount?.toString() ?: "") }
     var categoryId by rememberSaveable { mutableLongStateOf(editing?.categoryId ?: -1L) }
     var accountId by rememberSaveable { mutableLongStateOf(editing?.accountId ?: -1L) }
+    var transferAccountId by rememberSaveable { mutableLongStateOf(editing?.transferAccountId ?: -1L) }
     var dateEpochDay by rememberSaveable { mutableLongStateOf(editing?.dateEpochDay ?: LocalDate.now().toEpochDay()) }
     var note by rememberSaveable { mutableStateOf(editing?.note ?: "") }
     var showDatePicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    val typeCategories = remember(categories, type) { categories.filter { it.type == type } }
+    val isTransfer = type == TYPE_TRANSFER
+    val typeCategories = remember(categories, type) {
+        if (type == TYPE_TRANSFER) emptyList() else categories.filter { it.type == type }
+    }
 
     // Keep selections valid when the type changes or data arrives asynchronously.
-    LaunchedEffect(typeCategories, accounts) {
-        if (categoryId <= 0L || typeCategories.none { it.id == categoryId }) {
-            categoryId = typeCategories.firstOrNull()?.id ?: -1L
+    LaunchedEffect(type, typeCategories, accounts) {
+        val sourceId = if (accountId > 0L && accounts.any { it.id == accountId }) {
+            accountId
+        } else {
+            accounts.firstOrNull()?.id ?: -1L
         }
-        if (accountId <= 0L || accounts.none { it.id == accountId }) {
-            accountId = accounts.firstOrNull()?.id ?: -1L
+        if (sourceId != accountId) accountId = sourceId
+        if (type == TYPE_TRANSFER) {
+            if (transferAccountId <= 0L || transferAccountId == sourceId || accounts.none { it.id == transferAccountId }) {
+                transferAccountId = accounts.firstOrNull { it.id != sourceId }?.id ?: -1L
+            }
+        } else if (categoryId <= 0L || typeCategories.none { it.id == categoryId }) {
+            categoryId = typeCategories.firstOrNull()?.id ?: -1L
         }
     }
 
     val amount = amountText.toLongOrNull() ?: 0L
-    val canSave = amount > 0L && categoryId > 0L && accountId > 0L
+    val transferReady = accounts.size >= 2 && transferAccountId > 0L && transferAccountId != accountId
+    val canSave = amount > 0L && accountId > 0L && if (isTransfer) transferReady else categoryId > 0L
 
     Column(
         modifier = Modifier
@@ -165,17 +185,25 @@ private fun EditorContent(
         Spacer(Modifier.height(4.dp))
 
         SegmentedPills(
-            options = listOf(TYPE_EXPENSE, TYPE_INCOME),
+            options = EDITOR_TYPES,
             selected = type,
-            label = { if (it == TYPE_EXPENSE) "هزینه" else "درآمد" },
+            label = { typeLabel(it) },
             onSelect = { type = it },
             modifier = Modifier.fillMaxWidth(),
         )
+        if (isTransfer) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "مبلغ از حساب مبدأ کم و به حساب مقصد اضافه می‌شود.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Spacer(Modifier.height(14.dp))
 
         // Amount
         Text(
-            text = "مبلغ (تومان)",
+            text = if (isTransfer) "مبلغ انتقال (تومان)" else "مبلغ (تومان)",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -187,100 +215,116 @@ private fun EditorContent(
             color = when {
                 amountText.isEmpty() -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                 type == TYPE_INCOME -> ext.income
+                type == TYPE_TRANSFER -> ext.transfer
                 else -> MaterialTheme.colorScheme.onSurface
             },
             maxLines = 1,
         )
         Spacer(Modifier.height(12.dp))
 
-        // Categories
-        Text(
-            text = "دسته‌بندی",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(6.dp))
-        if (typeCategories.isEmpty()) {
+        if (isTransfer) {
+            AccountChips(
+                title = "از حساب (مبدأ)",
+                accounts = accounts,
+                selectedId = accountId,
+                onSelect = { id ->
+                    if (id == transferAccountId) {
+                        // Swapping when the destination is chosen as source keeps both distinct.
+                        transferAccountId = accountId
+                    }
+                    accountId = id
+                },
+            )
+            Spacer(Modifier.height(12.dp))
+            if (accounts.size < 2) {
+                Text(
+                    text = "برای ثبت انتقال حداقل دو حساب لازم است. از تنظیمات حساب جدید بساز.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+            AccountChips(
+                title = "به حساب (مقصد)",
+                accounts = accounts,
+                selectedId = transferAccountId,
+                onSelect = { id ->
+                    if (id == accountId) {
+                        val oldDestination = transferAccountId
+                        if (oldDestination > 0L && accounts.any { it.id == oldDestination }) {
+                            accountId = oldDestination
+                            transferAccountId = id
+                        }
+                    } else {
+                        transferAccountId = id
+                    }
+                },
+            )
+            Spacer(Modifier.height(12.dp))
+        } else {
+            // Categories
             Text(
-                text = "دسته‌ای برای این نوع وجود ندارد؛ از تنظیمات اضافه کنید.",
-                style = MaterialTheme.typography.bodySmall,
+                text = "دسته‌بندی",
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        } else {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(typeCategories, key = { it.id }) { category ->
-                    val selected = category.id == categoryId
-                    Surface(
-                        onClick = { categoryId = category.id },
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .width(78.dp)
-                                .padding(vertical = 10.dp, horizontal = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+            Spacer(Modifier.height(6.dp))
+            if (typeCategories.isEmpty()) {
+                Text(
+                    text = "دسته‌ای برای این نوع وجود ندارد؛ از تنظیمات اضافه کنید.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(typeCategories, key = { it.id }) { category ->
+                        val selected = category.id == categoryId
+                        Surface(
+                            onClick = { categoryId = category.id },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            },
+                            border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
                         ) {
-                            CategoryBubble(category.icon, category.color, size = 38.dp, iconSize = 20.dp)
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = category.name,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Column(
+                                modifier = Modifier
+                                    .width(78.dp)
+                                    .padding(vertical = 10.dp, horizontal = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                CategoryBubble(category.icon, category.color, size = 38.dp, iconSize = 20.dp)
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = category.name,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
-        Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
 
-        // Accounts
-        Text(
-            text = "حساب",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(6.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(accounts, key = { it.id }) { account ->
-                val selected = account.id == accountId
-                Surface(
-                    onClick = { accountId = account.id },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(Color(account.color)),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = account.name,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        )
-                    }
-                }
-            }
+            AccountChips(
+                title = "حساب",
+                accounts = accounts,
+                selectedId = accountId,
+                onSelect = { accountId = it },
+            )
+            Spacer(Modifier.height(12.dp))
         }
-        Spacer(Modifier.height(12.dp))
 
         // Date
         Surface(
             onClick = { showDatePicker = true },
             shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
@@ -313,7 +357,7 @@ private fun EditorContent(
         OutlinedTextField(
             value = note,
             onValueChange = { if (it.length <= 120) note = it },
-            placeholder = { Text("توضیح (اختیاری)") },
+            placeholder = { Text(if (isTransfer) "توضیح انتقال (اختیاری)" else "توضیح (اختیاری)") },
             leadingIcon = {
                 Icon(Icons.AutoMirrored.Rounded.Notes, contentDescription = null, modifier = Modifier.size(20.dp))
             },
@@ -342,7 +386,7 @@ private fun EditorContent(
                                 }
                             },
                             shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(50.dp),
@@ -372,17 +416,18 @@ private fun EditorContent(
 
         Button(
             onClick = {
-                if (amount <= 0L || categoryId <= 0L || accountId <= 0L) return@Button
+                if (!canSave) return@Button
                 onSave(
                     TransactionEntity(
                         id = editing?.id ?: 0L,
                         type = type,
                         amount = amount,
-                        categoryId = categoryId,
+                        categoryId = if (isTransfer) 0L else categoryId,
                         accountId = accountId,
                         note = note.trim(),
                         dateEpochDay = dateEpochDay,
                         createdAt = editing?.createdAt ?: System.currentTimeMillis(),
+                        transferAccountId = if (isTransfer) transferAccountId else null,
                     ),
                 )
             },
@@ -413,11 +458,71 @@ private fun EditorContent(
 
     if (showDeleteConfirm && editing != null) {
         ConfirmDialog(
-            title = "حذف تراکنش؟",
-            text = "این تراکنش حذف می‌شود. بعد از حذف می‌توانید آن را بازگردانید.",
+            title = if (editing.type == TYPE_TRANSFER) "حذف انتقال؟" else "حذف تراکنش؟",
+            text = if (editing.type == TYPE_TRANSFER) {
+                "این انتقال حذف می‌شود و موجودی هر دو حساب به حالت قبل برمی‌گردد."
+            } else {
+                "این تراکنش حذف می‌شود. بعد از حذف می‌توانید آن را بازگردانید."
+            },
             confirmLabel = "حذف",
             onConfirm = { onDelete(editing) },
             onDismiss = { showDeleteConfirm = false },
         )
+    }
+}
+
+@Composable
+private fun AccountChips(
+    title: String,
+    accounts: List<AccountEntity>,
+    selectedId: Long,
+    onSelect: (Long) -> Unit,
+) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(6.dp))
+    if (accounts.isEmpty()) {
+        Text(
+            text = "حسابی وجود ندارد؛ از تنظیمات اضافه کنید.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(accounts, key = { it.id }) { account ->
+            val selected = account.id == selectedId
+            Surface(
+                onClick = { onSelect(account.id) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                },
+                border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(Color(account.color)),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = account.name,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+            }
+        }
     }
 }

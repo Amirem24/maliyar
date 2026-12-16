@@ -37,7 +37,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,14 +50,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.maliyar.app.ui.components.CategoryBubble
 import com.maliyar.app.ui.components.EmptyState
+import com.maliyar.app.ui.components.MonthSwitcher
+import com.maliyar.app.ui.components.ProgressBar
 import com.maliyar.app.ui.components.TransactionRow
 import com.maliyar.app.ui.theme.extendedColors
 import com.maliyar.app.util.AccountBalance
+import com.maliyar.app.util.BudgetProgress
 import com.maliyar.app.util.CategoryExpense
 import com.maliyar.app.util.Fmt
-import com.maliyar.app.util.Jalali
-import java.time.LocalDate
 import kotlin.math.roundToInt
 
 @Composable
@@ -67,73 +68,61 @@ fun DashboardScreen(
     onSeeAll: () -> Unit,
     onAdd: () -> Unit,
     onEditTransaction: (Long) -> Unit,
+    onOpenBudget: () -> Unit,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onCurrentMonth: () -> Unit,
 ) {
-    val today = remember { LocalDate.now() }
     val borderColor = MaterialTheme.extendedColors.cardBorder
+    val ext = MaterialTheme.extendedColors
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 10.dp, bottom = 120.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 190.dp),
     ) {
         item {
             Column(Modifier.padding(horizontal = 20.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = "مالیار",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = Jalali.formatFull(today),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AccountBalanceWallet,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-
+                MonthSwitcher(
+                    monthLabel = state.monthLabel,
+                    isCurrentMonth = state.isCurrentMonth,
+                    onPrevious = onPreviousMonth,
+                    onNext = onNextMonth,
+                    onCurrent = onCurrentMonth,
+                )
+                Spacer(Modifier.height(12.dp))
                 BalanceCard(total = state.totalBalance, accountsCount = state.accounts.size)
                 Spacer(Modifier.height(12.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     SummaryCard(
-                        title = "درآمد این ماه",
+                        title = "درآمد ماه",
                         amount = state.monthIncome,
                         icon = Icons.Rounded.ArrowDownward,
-                        accent = MaterialTheme.extendedColors.income,
-                        container = MaterialTheme.extendedColors.incomeContainer,
+                        accent = ext.income,
+                        container = ext.incomeContainer,
                         modifier = Modifier.weight(1f),
                     )
                     SummaryCard(
-                        title = "هزینه این ماه",
+                        title = "هزینه ماه",
                         amount = state.monthExpense,
                         icon = Icons.Rounded.ArrowUpward,
-                        accent = MaterialTheme.extendedColors.expense,
-                        container = MaterialTheme.extendedColors.expenseContainer,
+                        accent = ext.expense,
+                        container = ext.expenseContainer,
                         modifier = Modifier.weight(1f),
                     )
                 }
+                Spacer(Modifier.height(14.dp))
+                BudgetOverviewCard(
+                    budgets = state.budgets,
+                    monthLabel = state.monthLabel,
+                    onOpenBudget = onOpenBudget,
+                )
             }
         }
 
         if (state.accounts.isNotEmpty()) {
             item {
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(16.dp))
                 Text(
                     text = "حساب‌ها",
                     style = MaterialTheme.typography.titleMedium,
@@ -166,7 +155,7 @@ fun DashboardScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "آخرین تراکنش‌ها",
+                    text = if (state.isCurrentMonth) "آخرین تراکنش‌ها" else "تراکنش‌های ${state.monthLabel}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
@@ -184,22 +173,37 @@ fun DashboardScreen(
                         .padding(horizontal = 20.dp)
                         .fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f)),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     border = BorderStroke(1.dp, borderColor),
                 ) {
-                    EmptyState(
-                        icon = Icons.AutoMirrored.Rounded.ReceiptLong,
-                        title = "هنوز تراکنشی ثبت نشده",
-                        subtitle = "با دکمه + اولین درآمد یا هزینه‌ات را ثبت کن.",
-                        action = {
-                            Button(onClick = onAdd, shape = RoundedCornerShape(14.dp)) {
-                                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("ثبت اولین تراکنش")
-                            }
-                        },
-                    )
+                    if (!state.hasAnyTransaction) {
+                        EmptyState(
+                            icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                            title = "هنوز تراکنشی ثبت نشده",
+                            subtitle = "با دکمه + اولین درآمد یا هزینه‌ات را ثبت کن.",
+                            action = {
+                                Button(onClick = onAdd, shape = RoundedCornerShape(14.dp)) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("ثبت اولین تراکنش")
+                                }
+                            },
+                        )
+                    } else {
+                        EmptyState(
+                            icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                            title = "در ${state.monthLabel} تراکنشی نیست",
+                            subtitle = "ماه دیگری را با فلش‌ها انتخاب کن یا تراکنش جدید ثبت کن.",
+                            action = {
+                                Button(onClick = onAdd, shape = RoundedCornerShape(14.dp)) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("ثبت تراکنش")
+                                }
+                            },
+                        )
+                    }
                 }
             } else {
                 Card(
@@ -207,7 +211,7 @@ fun DashboardScreen(
                         .padding(horizontal = 20.dp)
                         .fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f)),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     border = BorderStroke(1.dp, borderColor),
                 ) {
@@ -311,7 +315,7 @@ private fun SummaryCard(
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(1.dp, MaterialTheme.extendedColors.cardBorder),
     ) {
@@ -356,10 +360,132 @@ private fun SummaryCard(
 }
 
 @Composable
+private fun BudgetOverviewCard(
+    budgets: List<BudgetProgress>,
+    monthLabel: String,
+    onOpenBudget: () -> Unit,
+) {
+    val ext = MaterialTheme.extendedColors
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, ext.cardBorder),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PieChart,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "بودجه‌بندی",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = if (budgets.isEmpty()) {
+                            "برای $monthLabel بودجه‌ای تعیین نشده"
+                        } else {
+                            "پیشرفت بودجه‌های $monthLabel"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                TextButton(onClick = onOpenBudget) {
+                    Text(if (budgets.isEmpty()) "تعیین بودجه" else "مشاهده")
+                }
+            }
+            if (budgets.isEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "با تعیین سقف ماهانه برای دسته‌های هزینه، خرج‌کردت را کنترل کن.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Spacer(Modifier.height(12.dp))
+                budgets.take(3).forEachIndexed { index, item ->
+                    if (index > 0) Spacer(Modifier.height(12.dp))
+                    BudgetMiniRow(item)
+                }
+                if (budgets.size > 3) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "و ${Fmt.fa(budgets.size - 3)} دسته دیگر",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BudgetMiniRow(item: BudgetProgress) {
+    val ext = MaterialTheme.extendedColors
+    val accent = if (item.isOver) ext.expense else MaterialTheme.colorScheme.primary
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        CategoryBubble(iconKey = item.icon, color = item.color, size = 34.dp, iconSize = 18.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = item.name,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${Fmt.fa(item.percent)}٪",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accent,
+                )
+            }
+            Spacer(Modifier.height(5.dp))
+            ProgressBar(
+                progress = item.progress,
+                color = accent,
+                modifier = Modifier.fillMaxWidth(),
+                height = 6.dp,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "${Fmt.group(item.spent)} از ${Fmt.group(item.budget)} تومان",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
 private fun AccountMiniCard(item: AccountBalance) {
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f),
         border = BorderStroke(1.dp, MaterialTheme.extendedColors.cardBorder),
     ) {
         Column(
@@ -437,7 +563,7 @@ private fun ExpenseChartCard(state: DashboardUiState) {
 
         Card(
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f)),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             border = BorderStroke(1.dp, MaterialTheme.extendedColors.cardBorder),
         ) {

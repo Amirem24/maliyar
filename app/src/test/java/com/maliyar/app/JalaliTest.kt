@@ -116,4 +116,82 @@ class JalaliTest {
         assertFalse(9L in range)
         assertFalse(20L in range)
     }
+
+    @Test
+    fun nextOccurrenceIsInclusiveAndRollsForward() {
+        val date = Jalali.toGregorian(1405, 9, 25)
+        assertEquals(date, Jalali.nextOccurrence(25, date))
+        assertEquals(Jalali.toGregorian(1405, 9, 26), Jalali.nextOccurrence(26, date))
+        assertEquals(Jalali.toGregorian(1405, 10, 1), Jalali.nextOccurrence(1, date))
+        assertEquals(Jalali.toGregorian(1405, 10, 25), Jalali.nextOccurrence(25, date.plusDays(1)))
+
+        // Day 1 after late Esfand rolls over to Farvardin 1 of the next year.
+        val lateEsfand = Jalali.toGregorian(1405, 12, 20)
+        assertEquals(Jalali.toGregorian(1406, 1, 1), Jalali.nextOccurrence(1, lateEsfand))
+    }
+
+    @Test
+    fun nextOccurrenceClampsToShorterMonths() {
+        // Month 7 (Mehr) has 30 days: day 31 is clamped to Mehr 30.
+        val mehrEarly = Jalali.toGregorian(1404, 7, 5)
+        assertEquals(Jalali.toGregorian(1404, 7, 30), Jalali.nextOccurrence(31, mehrEarly))
+        // On Mehr 30 (the clamped day) the occurrence is still today; the day after moves to Aban 30.
+        assertEquals(
+            Jalali.toGregorian(1404, 7, 30),
+            Jalali.nextOccurrence(31, Jalali.toGregorian(1404, 7, 30)),
+        )
+        assertEquals(
+            Jalali.toGregorian(1404, 8, 30),
+            Jalali.nextOccurrence(31, Jalali.toGregorian(1404, 7, 30).plusDays(1)),
+        )
+
+        // 1404 is not a leap year: Esfand has 29 days, so day 30 is clamped to Esfand 29.
+        assertFalse(Jalali.isLeapYear(1404))
+        assertEquals(
+            Jalali.toGregorian(1404, 12, 29),
+            Jalali.nextOccurrence(30, Jalali.toGregorian(1404, 12, 3)),
+        )
+
+        // 1403 is a leap year: Esfand 30 exists.
+        assertTrue(Jalali.isLeapYear(1403))
+        assertEquals(
+            Jalali.toGregorian(1403, 12, 30),
+            Jalali.nextOccurrence(30, Jalali.toGregorian(1403, 12, 3)),
+        )
+    }
+
+    @Test
+    fun nextMonthOccurrenceMovesToFollowingMonthAndClamps() {
+        val shahrivar31 = Jalali.toGregorian(1404, 6, 31).toEpochDay()
+        assertEquals(
+            Jalali.toGregorian(1404, 7, 30).toEpochDay(),
+            Jalali.nextMonthOccurrence(shahrivar31, 31),
+        )
+        assertEquals(
+            Jalali.toGregorian(1404, 7, 20).toEpochDay(),
+            Jalali.nextMonthOccurrence(shahrivar31, 20),
+        )
+
+        // Esfand 29 (non-leap 1404) -> Farvardin 31 of 1405 for day 31.
+        val esfand29 = Jalali.toGregorian(1404, 12, 29).toEpochDay()
+        assertEquals(
+            Jalali.toGregorian(1405, 1, 31).toEpochDay(),
+            Jalali.nextMonthOccurrence(esfand29, 31),
+        )
+
+        // Mehr 30 -> Aban has 30 days, so day 31 clamps to Aban 30.
+        val mehr30 = Jalali.toGregorian(1405, 7, 30).toEpochDay()
+        assertEquals(
+            Jalali.toGregorian(1405, 8, 30).toEpochDay(),
+            Jalali.nextMonthOccurrence(mehr30, 31),
+        )
+    }
+
+    @Test
+    fun formatRangeIsInclusiveAndNormalizesReversedBounds() {
+        val start = Jalali.toGregorian(1403, 1, 1).toEpochDay()
+        val end = Jalali.toGregorian(1403, 1, 31).toEpochDay()
+        assertEquals("۱ فروردین ۱۴۰۳ تا ۳۱ فروردین ۱۴۰۳", Jalali.formatRange(start, end))
+        assertEquals(Jalali.formatRange(start, end), Jalali.formatRange(end, start))
+    }
 }

@@ -22,6 +22,12 @@ interface FinanceDao {
     @Query("SELECT * FROM transactions ORDER BY dateEpochDay DESC, createdAt DESC, id DESC")
     fun observeTransactions(): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM budgets ORDER BY createdAt ASC, id ASC")
+    fun observeBudgets(): Flow<List<BudgetEntity>>
+
+    @Query("SELECT * FROM recurring ORDER BY enabled DESC, createdAt ASC, id ASC")
+    fun observeRecurring(): Flow<List<RecurringEntity>>
+
     // ---- Accounts ----
 
     @Query("SELECT * FROM accounts ORDER BY createdAt ASC, id ASC")
@@ -65,6 +71,9 @@ interface FinanceDao {
     @Query("UPDATE transactions SET categoryId = :toId WHERE categoryId = :fromId")
     suspend fun reassignCategory(fromId: Long, toId: Long)
 
+    @Query("UPDATE recurring SET categoryId = :toId WHERE categoryId = :fromId")
+    suspend fun reassignRecurringCategory(fromId: Long, toId: Long)
+
     // ---- Transactions ----
 
     @Query("SELECT * FROM transactions ORDER BY dateEpochDay DESC, createdAt DESC, id DESC")
@@ -82,10 +91,62 @@ interface FinanceDao {
     @Delete
     suspend fun deleteTransaction(transaction: TransactionEntity)
 
-    @Query("SELECT COUNT(*) FROM transactions WHERE accountId = :accountId")
+    @Query("SELECT COUNT(*) FROM transactions WHERE accountId = :accountId OR transferAccountId = :accountId")
     suspend fun countTransactionsForAccount(accountId: Long): Int
 
+    // ---- Budgets ----
+
+    @Query("SELECT * FROM budgets ORDER BY createdAt ASC, id ASC")
+    suspend fun getBudgets(): List<BudgetEntity>
+
+    @Query("SELECT * FROM budgets WHERE categoryId = :categoryId LIMIT 1")
+    suspend fun getBudgetForCategory(categoryId: Long): BudgetEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBudget(budget: BudgetEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBudgets(budgets: List<BudgetEntity>)
+
+    @Update
+    suspend fun updateBudget(budget: BudgetEntity)
+
+    @Delete
+    suspend fun deleteBudget(budget: BudgetEntity)
+
+    @Query("DELETE FROM budgets WHERE categoryId = :categoryId")
+    suspend fun deleteBudgetForCategory(categoryId: Long)
+
+    // ---- Recurring ----
+
+    @Query("SELECT * FROM recurring ORDER BY enabled DESC, createdAt ASC, id ASC")
+    suspend fun getRecurring(): List<RecurringEntity>
+
+    @Query("SELECT * FROM recurring WHERE enabled = 1 AND nextEpochDay <= :todayEpochDay ORDER BY nextEpochDay ASC, id ASC")
+    suspend fun getDueRecurring(todayEpochDay: Long): List<RecurringEntity>
+
+    @Query("SELECT COUNT(*) FROM recurring WHERE accountId = :accountId OR transferAccountId = :accountId")
+    suspend fun countRecurringForAccount(accountId: Long): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRecurring(recurring: RecurringEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRecurrings(recurring: List<RecurringEntity>)
+
+    @Update
+    suspend fun updateRecurring(recurring: RecurringEntity)
+
+    @Delete
+    suspend fun deleteRecurring(recurring: RecurringEntity)
+
     // ---- Backup helpers ----
+
+    @Query("DELETE FROM recurring")
+    suspend fun clearRecurring()
+
+    @Query("DELETE FROM budgets")
+    suspend fun clearBudgets()
 
     @Query("DELETE FROM transactions")
     suspend fun clearTransactions()

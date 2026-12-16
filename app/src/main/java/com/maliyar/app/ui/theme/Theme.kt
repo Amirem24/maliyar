@@ -19,8 +19,10 @@ import com.maliyar.app.data.ThemeMode
 data class ExtendedColors(
     val income: Color,
     val expense: Color,
+    val transfer: Color,
     val incomeContainer: Color,
     val expenseContainer: Color,
+    val transferContainer: Color,
     val balanceGradient: List<Color>,
     val cardBorder: Color,
 )
@@ -98,8 +100,10 @@ private val DarkColors = darkColorScheme(
 private val LightExtended = ExtendedColors(
     income = Color(0xFF0E7C6B),
     expense = Color(0xFFD1483F),
+    transfer = Color(0xFF2F6FED),
     incomeContainer = Color(0xFFDDF4EE),
     expenseContainer = Color(0xFFFBE5E2),
+    transferContainer = Color(0xFFE3ECFF),
     balanceGradient = listOf(Color(0xFF0F8573), Color(0xFF0A5B4F)),
     cardBorder = Color(0xFFE3E8E4),
 )
@@ -107,8 +111,10 @@ private val LightExtended = ExtendedColors(
 private val DarkExtended = ExtendedColors(
     income = Color(0xFF5FD3B2),
     expense = Color(0xFFFF8A80),
+    transfer = Color(0xFF8CB4FF),
     incomeContainer = Color(0xFF123B33),
     expenseContainer = Color(0xFF43201E),
+    transferContainer = Color(0xFF1C2F57),
     balanceGradient = listOf(Color(0xFF12695B), Color(0xFF0A3F37)),
     cardBorder = Color(0xFF252C2A),
 )
