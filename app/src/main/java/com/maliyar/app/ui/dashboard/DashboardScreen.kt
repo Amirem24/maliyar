@@ -1,5 +1,9 @@
 package com.maliyar.app.ui.dashboard
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -26,6 +30,7 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -37,6 +42,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,9 +59,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.maliyar.app.ui.components.CategoryBubble
 import com.maliyar.app.ui.components.EmptyState
-import com.maliyar.app.ui.components.MonthSwitcher
 import com.maliyar.app.ui.components.ProgressBar
 import com.maliyar.app.ui.components.TransactionRow
+import com.maliyar.app.ui.components.screenTopPadding
 import com.maliyar.app.ui.theme.extendedColors
 import com.maliyar.app.util.AccountBalance
 import com.maliyar.app.util.BudgetProgress
@@ -69,26 +76,17 @@ fun DashboardScreen(
     onAdd: () -> Unit,
     onEditTransaction: (Long) -> Unit,
     onOpenBudget: () -> Unit,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
-    onCurrentMonth: () -> Unit,
 ) {
     val borderColor = MaterialTheme.extendedColors.cardBorder
     val ext = MaterialTheme.extendedColors
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 190.dp),
+        contentPadding = PaddingValues(top = screenTopPadding(), bottom = 190.dp),
     ) {
         item {
             Column(Modifier.padding(horizontal = 20.dp)) {
-                MonthSwitcher(
-                    monthLabel = state.monthLabel,
-                    isCurrentMonth = state.isCurrentMonth,
-                    onPrevious = onPreviousMonth,
-                    onNext = onNextMonth,
-                    onCurrent = onCurrentMonth,
-                )
+                CurrentMonthBadge(monthLabel = state.monthLabel)
                 Spacer(Modifier.height(12.dp))
                 BalanceCard(total = state.totalBalance, accountsCount = state.accounts.size)
                 Spacer(Modifier.height(12.dp))
@@ -135,7 +133,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(state.accounts, key = { it.account.id }) { item ->
-                        AccountMiniCard(item)
+                        AccountMiniCard(item, modifier = Modifier.animateItem())
                     }
                 }
             }
@@ -155,7 +153,7 @@ fun DashboardScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if (state.isCurrentMonth) "آخرین تراکنش‌ها" else "تراکنش‌های ${state.monthLabel}",
+                    text = "آخرین تراکنش‌های ماه",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
@@ -194,7 +192,7 @@ fun DashboardScreen(
                         EmptyState(
                             icon = Icons.AutoMirrored.Rounded.ReceiptLong,
                             title = "در ${state.monthLabel} تراکنشی نیست",
-                            subtitle = "ماه دیگری را با فلش‌ها انتخاب کن یا تراکنش جدید ثبت کن.",
+                            subtitle = "داشبورد همیشه خلاصه ماه جاری را نشان می‌دهد؛ برای ماه‌های قبل به تراکنش‌ها یا گزارش‌ها برو.",
                             action = {
                                 Button(onClick = onAdd, shape = RoundedCornerShape(14.dp)) {
                                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -209,7 +207,8 @@ fun DashboardScreen(
                 Card(
                     modifier = Modifier
                         .padding(horizontal = 20.dp)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .animateContentSize(tween(durationMillis = 260)),
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f)),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -229,6 +228,51 @@ fun DashboardScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CurrentMonthBadge(monthLabel: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+            border = BorderStroke(1.dp, MaterialTheme.extendedColors.cardBorder),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CalendarMonth,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "ماه جاری · $monthLabel",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = "همیشه به‌روز",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -482,8 +526,9 @@ private fun BudgetMiniRow(item: BudgetProgress) {
 }
 
 @Composable
-private fun AccountMiniCard(item: AccountBalance) {
+private fun AccountMiniCard(item: AccountBalance, modifier: Modifier = Modifier) {
     Surface(
+        modifier = modifier,
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f),
         border = BorderStroke(1.dp, MaterialTheme.extendedColors.cardBorder),
@@ -632,6 +677,14 @@ private fun ExpenseChartCard(state: DashboardUiState) {
 
 @Composable
 private fun DonutChart(slices: List<CategoryExpense>, total: Long, modifier: Modifier = Modifier) {
+    val sweepProgress = remember { Animatable(0f) }
+    LaunchedEffect(slices) {
+        sweepProgress.snapTo(0f)
+        sweepProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 750, easing = FastOutSlowInEasing),
+        )
+    }
     Box(modifier = modifier.size(136.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val strokeWidth = 20.dp.toPx()
@@ -639,19 +692,24 @@ private fun DonutChart(slices: List<CategoryExpense>, total: Long, modifier: Mod
             val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
             val topLeft = Offset(inset, inset)
             val style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-            var start = -90f
+            val progress = sweepProgress.value
+            // Grow the arcs symmetrically around the top of the ring as progress advances.
+            val animatedSweep = 360f * progress
+            var start = -90f + (360f - animatedSweep) / 2f
             slices.forEach { slice ->
-                val sweep = slice.share * 360f
+                val sweep = slice.share * animatedSweep
                 val gap = if (sweep > 12f) 3f else 0f
-                drawArc(
-                    color = Color(slice.color),
-                    startAngle = start + gap / 2f,
-                    sweepAngle = (sweep - gap).coerceAtLeast(0.5f),
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = style,
-                )
+                if (sweep > 0.5f) {
+                    drawArc(
+                        color = Color(slice.color),
+                        startAngle = start + gap / 2f,
+                        sweepAngle = (sweep - gap).coerceAtLeast(0.5f),
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = style,
+                    )
+                }
                 start += sweep
             }
         }

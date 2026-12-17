@@ -16,9 +16,11 @@ class EditorViewModel(private val repository: FinanceRepository) : ViewModel() {
 
     val categories = repository.categories.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    // Null until the first Room emission, so the host can avoid flashing the "add" form while
+    // resolving an edit target that was opened before this lazy flow started collecting.
     val transactionsById = repository.transactions
-        .map { list -> list.associateBy { it.id } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+        .map { list -> list.associateBy { it.id } as Map<Long, TransactionEntity>? }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun save(transaction: TransactionEntity) {
         viewModelScope.launch { repository.saveTransaction(transaction) }

@@ -22,7 +22,7 @@ class SettingsViewModel(
     private val backup: BackupManager,
 ) : ViewModel() {
 
-    val themeMode = settings.themeMode.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.SYSTEM)
+    val themeMode = settings.themeMode.stateIn(viewModelScope, SharingStarted.Eagerly, settings.cachedThemeMode())
 
     val accounts = repository.accounts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

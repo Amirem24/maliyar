@@ -66,6 +66,7 @@ import com.maliyar.app.ui.components.SegmentedPills
 import com.maliyar.app.ui.components.SelectField
 import com.maliyar.app.ui.components.StatColumn
 import com.maliyar.app.ui.components.TransactionRow
+import com.maliyar.app.ui.components.screenTopPadding
 import com.maliyar.app.ui.theme.extendedColors
 import com.maliyar.app.util.Fmt
 import com.maliyar.app.util.Jalali
@@ -84,9 +85,12 @@ fun TransactionsScreen(
     var showFilterSheet by remember { mutableStateOf(false) }
     val ext = MaterialTheme.extendedColors
 
-    Column(Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = screenTopPadding()),
+    ) {
         Column(Modifier.padding(horizontal = 20.dp)) {
-            Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "تراکنش‌ها",
@@ -254,29 +258,31 @@ fun TransactionsScreen(
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 190.dp),
             ) {
                 items(state.groups, key = { it.epochDay }) { group ->
-                    Text(
-                        text = group.title,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 6.dp),
-                    )
-                    Card(
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f),
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                        border = BorderStroke(1.dp, ext.cardBorder),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(Modifier.padding(vertical = 4.dp)) {
-                            group.items.forEachIndexed { index, item ->
-                                TransactionRow(item, onClick = { onEdit(item.tx.id) })
-                                if (index != group.items.lastIndex) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 14.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                                    )
+                    Column(Modifier.animateItem()) {
+                        Text(
+                            text = group.title,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 6.dp),
+                        )
+                        Card(
+                            shape = RoundedCornerShape(22.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f),
+                            ),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                            border = BorderStroke(1.dp, ext.cardBorder),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(Modifier.padding(vertical = 4.dp)) {
+                                group.items.forEachIndexed { index, item ->
+                                    TransactionRow(item, onClick = { onEdit(item.tx.id) })
+                                    if (index != group.items.lastIndex) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(horizontal = 14.dp),
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                        )
+                                    }
                                 }
                             }
                         }

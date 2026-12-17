@@ -2,6 +2,7 @@ package com.maliyar.app.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -121,6 +122,9 @@ private val DarkExtended = ExtendedColors(
 
 val LocalExtendedColors = staticCompositionLocalOf { LightExtended }
 
+/** True when the app's selected theme is dark, independent of the system night mode. */
+val LocalMaliyarDark = staticCompositionLocalOf { false }
+
 val MaterialTheme.extendedColors: ExtendedColors
     @Composable
     @ReadOnlyComposable
@@ -144,13 +148,22 @@ fun MaliyarTheme(themeMode: ThemeMode, content: @Composable () -> Unit) {
         }
     }
 
+    val colorScheme = if (dark) DarkColors else LightColors
+
     CompositionLocalProvider(
         LocalExtendedColors provides if (dark) DarkExtended else LightExtended,
+        LocalMaliyarDark provides dark,
     ) {
         MaterialTheme(
-            colorScheme = if (dark) DarkColors else LightColors,
+            colorScheme = colorScheme,
             typography = AppTypography,
-            content = content,
-        )
+        ) {
+            // The root of the app is not a Material Surface, so provide the default content
+            // color explicitly. Without this, unstyled Text/Icon nodes default to black and
+            // become unreadable in dark mode (especially section titles outside cards).
+            CompositionLocalProvider(LocalContentColor provides colorScheme.onBackground) {
+                content()
+            }
+        }
     }
 }

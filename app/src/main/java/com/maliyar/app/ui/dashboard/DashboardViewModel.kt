@@ -22,8 +22,7 @@ data class DashboardUiState(
     val totalBalance: Long = 0,
     val accounts: List<AccountBalance> = emptyList(),
     val month: JMonth = Jalali.currentMonth(),
-    val monthLabel: String = "",
-    val isCurrentMonth: Boolean = true,
+    val monthLabel: String = Jalali.currentMonth().label(),
     val monthIncome: Long = 0,
     val monthExpense: Long = 0,
     val expenseSlices: List<CategoryExpense> = emptyList(),
@@ -35,16 +34,20 @@ data class DashboardUiState(
 
 class DashboardViewModel(repository: FinanceRepository) : ViewModel() {
 
-    private val selectedMonth = MutableStateFlow(Jalali.currentMonth())
+    /**
+     * Internal clock for the current Jalali month. There is deliberately no user-facing month
+     * selection: the dashboard is always a current-month snapshot. [refreshCurrentMonth] is
+     * called on resume so the snapshot rolls over when the month changes while the app lives.
+     */
+    private val currentMonth = MutableStateFlow(Jalali.currentMonth())
 
     val state: StateFlow<DashboardUiState> = combine(
         repository.accounts,
         repository.categories,
         repository.transactions,
         repository.budgets,
-        selectedMonth,
+        currentMonth,
     ) { accounts, categories, transactions, budgets, month ->
-        val current = Jalali.currentMonth()
         val range = month.range()
         val previousRange = month.previous().range()
         val summary = FinanceCalc.summarize(transactions, range)
@@ -62,7 +65,6 @@ class DashboardViewModel(repository: FinanceRepository) : ViewModel() {
             accounts = FinanceCalc.balances(accounts, transactions),
             month = month,
             monthLabel = month.label(),
-            isCurrentMonth = month == current,
             monthIncome = summary.income,
             monthExpense = summary.expense,
             expenseSlices = FinanceCalc.expensesByCategory(transactions, categories, range),
@@ -73,18 +75,8 @@ class DashboardViewModel(repository: FinanceRepository) : ViewModel() {
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardUiState())
 
-    fun previousMonth() {
-        selectedMonth.value = selectedMonth.value.previous()
-    }
-
-    fun nextMonth() {
-        val current = Jalali.currentMonth()
-        if (selectedMonth.value < current) {
-            selectedMonth.value = selectedMonth.value.next()
-        }
-    }
-
-    fun goToCurrentMonth() {
-        selectedMonth.value = Jalali.currentMonth()
+    fun refreshCurrentMonth() {
+        val month = Jalali.currentMonth()
+        if (month != currentMonth.value) currentMonth.value = month
     }
 }

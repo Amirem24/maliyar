@@ -47,6 +47,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,10 +60,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -76,6 +79,7 @@ import com.maliyar.app.data.TYPE_TRANSFER
 import com.maliyar.app.ui.components.ConfirmDialog
 import com.maliyar.app.ui.components.SegmentedPills
 import com.maliyar.app.ui.components.SelectField
+import com.maliyar.app.ui.components.screenTopPadding
 import com.maliyar.app.ui.theme.extendedColors
 import com.maliyar.app.util.Fmt
 import com.maliyar.app.util.Jalali
@@ -112,7 +116,7 @@ fun RecurringScreen(vm: RecurringViewModel) {
         modifier = Modifier
             .fillMaxSize()
             .navigationBarsPadding(),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(top = screenTopPadding(), bottom = 24.dp),
     ) {
         item {
             Column(Modifier.padding(horizontal = 20.dp)) {
@@ -249,7 +253,9 @@ fun RecurringScreen(vm: RecurringViewModel) {
                     onToggle = { vm.setEnabled(rule, it) },
                     onEdit = { openEdit(rule) },
                     onDelete = { deleteTarget = rule },
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 5.dp),
+                    modifier = Modifier
+                        .padding(horizontal = 20.dp, vertical = 5.dp)
+                        .animateItem(),
                 )
             }
         }
@@ -543,6 +549,8 @@ private fun RecurringEditorDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        // Guarantee RTL inside the Dialog window from its first composition/measure.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -787,6 +795,7 @@ private fun RecurringEditorDialog(
                     }
                 }
             }
+        }
         }
     }
 }

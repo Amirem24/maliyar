@@ -64,6 +64,7 @@ import com.maliyar.app.ui.components.CategoryBubble
 import com.maliyar.app.ui.components.ConfirmDialog
 import com.maliyar.app.ui.components.SectionCard
 import com.maliyar.app.ui.components.SegmentedPills
+import com.maliyar.app.ui.components.screenTopPadding
 import com.maliyar.app.util.Fmt
 
 @Composable
@@ -107,7 +108,7 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .navigationBarsPadding(),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(top = screenTopPadding(), bottom = 24.dp),
     ) {
         // ---- Appearance ----
         item {

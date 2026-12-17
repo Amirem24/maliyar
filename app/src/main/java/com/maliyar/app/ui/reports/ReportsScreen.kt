@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.maliyar.app.ui.components.CategoryBubble
 import com.maliyar.app.ui.components.JalaliDatePickerDialog
 import com.maliyar.app.ui.components.ProgressBar
+import com.maliyar.app.ui.components.screenTopPadding
 import com.maliyar.app.ui.theme.extendedColors
 import com.maliyar.app.util.CategoryExpense
 import com.maliyar.app.util.Fmt
@@ -79,7 +80,7 @@ fun ReportsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 190.dp),
+        contentPadding = PaddingValues(top = screenTopPadding(), bottom = 190.dp),
     ) {
         item {
             Column(Modifier.padding(horizontal = 20.dp)) {

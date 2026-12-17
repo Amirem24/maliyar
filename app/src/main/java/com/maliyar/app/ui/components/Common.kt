@@ -1,5 +1,10 @@
 package com.maliyar.app.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,11 +16,14 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +64,16 @@ import com.maliyar.app.ui.theme.extendedColors
 import com.maliyar.app.util.Fmt
 import com.maliyar.app.util.TransactionUi
 import com.maliyar.app.util.categoryIcon
+
+/**
+ * Top content padding for full-bleed screens: keeps the first item clear of the status bar and
+ * floating glass top bar while still letting scrolled content pass underneath the glass.
+ */
+@Composable
+fun screenTopPadding(): Dp {
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    return statusBar + 76.dp
+}
 
 /** Circular tinted bubble with a category icon. */
 @Composable
@@ -177,6 +196,9 @@ fun SectionCard(
             action?.invoke()
         }
         Card(
+            modifier = Modifier.animateContentSize(
+                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+            ),
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.93f),
@@ -260,11 +282,21 @@ fun <T> SegmentedPills(
         Row(Modifier.padding(4.dp)) {
             options.forEach { option ->
                 val isSelected = option == selected
+                val pillBackground by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                    animationSpec = tween(durationMillis = 220),
+                    label = "pill-background",
+                )
+                val pillContent by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(durationMillis = 220),
+                    label = "pill-content",
+                )
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent)
+                        .background(pillBackground)
                         .clickable { onSelect(option) }
                         .padding(vertical = 9.dp, horizontal = 2.dp),
                     contentAlignment = Alignment.Center,
@@ -273,7 +305,7 @@ fun <T> SegmentedPills(
                         text = label(option),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = pillContent,
                         maxLines = 1,
                     )
                 }
@@ -332,6 +364,14 @@ fun ProgressBar(
     height: Dp = 8.dp,
 ) {
     val fraction = progress.coerceIn(0f, 1f)
+    val animatedFraction = remember { Animatable(0f) }
+    LaunchedEffect(fraction) {
+        animatedFraction.animateTo(
+            targetValue = fraction,
+            animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
+        )
+    }
+    val shownFraction = animatedFraction.value
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -339,11 +379,11 @@ fun ProgressBar(
             .clip(RoundedCornerShape(50))
             .background(trackColor),
     ) {
-        if (fraction > 0f) {
+        if (shownFraction > 0.001f) {
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .fillMaxWidth(fraction)
+                    .fillMaxWidth(shownFraction.coerceIn(0f, 1f))
                     .clip(RoundedCornerShape(50))
                     .background(color),
             )

@@ -1,10 +1,10 @@
 package com.maliyar.app.ui.components
 
+import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,11 +30,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -42,10 +44,12 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.maliyar.app.ui.theme.LocalMaliyarDark
 import com.styropyr0.prismal.PrismalBackdrop
 import com.styropyr0.prismal.PrismalGlassSurface
 import com.styropyr0.prismal.components.LocalPrismalBottomTabHighlightedIndex
@@ -53,6 +57,7 @@ import com.styropyr0.prismal.components.PrismalGlassBottomTab
 import com.styropyr0.prismal.components.PrismalGlassBottomTabs
 import com.styropyr0.prismal.shapes.PrismalCapsule
 import com.styropyr0.prismal.shapes.PrismalRoundedRectangle
+import kotlin.random.Random
 
 /** Main destinations shown in the glass bottom tab bar. */
 enum class MainTab(val label: String, val icon: ImageVector) {
@@ -63,12 +68,13 @@ enum class MainTab(val label: String, val icon: ImageVector) {
 }
 
 /**
- * Full-screen aurora/mesh backdrop. Apply [com.styropyr0.prismal.sources.prismalGlassLayer]
- * on top of this layer so the Prismal glass chrome can sample it.
+ * Full-screen aurora/mesh backdrop with high-frequency details (fine dots, rings and light
+ * streaks). The texture and contrast give the Prismal lens/refraction something visible to
+ * distort, so the chrome reads as liquid glass instead of a flat translucent rectangle.
  */
 @Composable
 fun MaliyarGlassBackground(modifier: Modifier = Modifier) {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalMaliyarDark.current
     val baseColors = if (dark) {
         listOf(Color(0xFF05130F), Color(0xFF081223), Color(0xFF140E26))
     } else {
@@ -84,31 +90,67 @@ fun MaliyarGlassBackground(modifier: Modifier = Modifier) {
         )
 
         if (dark) {
-            drawOrb(0.92f, 0.09f, 0.62f, Color(0xFF00D9B5), 0.42f)
-            drawOrb(0.02f, 0.24f, 0.56f, Color(0xFF3D63FF), 0.44f)
-            drawOrb(0.08f, 0.94f, 0.58f, Color(0xFFFF7A3D), 0.26f)
-            drawOrb(0.96f, 0.84f, 0.56f, Color(0xFFC83CFF), 0.30f)
-            drawOrb(0.50f, 0.52f, 0.46f, Color(0xFF18B99A), 0.22f)
+            drawOrb(0.92f, 0.09f, 0.66f, Color(0xFF00D9B5), 0.52f)
+            drawOrb(0.02f, 0.24f, 0.60f, Color(0xFF3D63FF), 0.52f)
+            drawOrb(0.08f, 0.94f, 0.62f, Color(0xFFFF7A3D), 0.32f)
+            drawOrb(0.96f, 0.84f, 0.60f, Color(0xFFC83CFF), 0.38f)
+            drawOrb(0.50f, 0.52f, 0.48f, Color(0xFF18B99A), 0.28f)
         } else {
-            drawOrb(0.92f, 0.09f, 0.62f, Color(0xFF29C7A8), 0.50f)
-            drawOrb(0.02f, 0.24f, 0.56f, Color(0xFF4F7CFF), 0.42f)
-            drawOrb(0.08f, 0.94f, 0.58f, Color(0xFFFFA45B), 0.40f)
-            drawOrb(0.96f, 0.84f, 0.56f, Color(0xFFAF6BF0), 0.32f)
-            drawOrb(0.50f, 0.52f, 0.46f, Color(0xFF63D9C2), 0.30f)
+            drawOrb(0.92f, 0.09f, 0.66f, Color(0xFF16B99C), 0.56f)
+            drawOrb(0.02f, 0.24f, 0.60f, Color(0xFF4F7CFF), 0.46f)
+            drawOrb(0.08f, 0.94f, 0.62f, Color(0xFFFF9440), 0.44f)
+            drawOrb(0.96f, 0.84f, 0.60f, Color(0xFF9B5BF0), 0.36f)
+            drawOrb(0.50f, 0.52f, 0.48f, Color(0xFF63D9C2), 0.34f)
         }
 
-        val ringColor = if (dark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.40f)
-        val ringStroke = 1.2.dp.toPx()
+        // Fine deterministic speckle: adds real frosted texture behind the glass blur.
+        val random = Random(if (dark) 17 else 29)
+        repeat(170) {
+            val x = random.nextFloat() * size.width
+            val y = random.nextFloat() * size.height
+            val radius = (random.nextFloat() * 1.5f + 0.4f).dp.toPx()
+            val alpha = random.nextFloat() * (if (dark) 0.11f else 0.24f) + 0.02f
+            drawCircle(
+                color = Color.White.copy(alpha = alpha),
+                radius = radius,
+                center = Offset(x, y),
+            )
+        }
+
+        // Luminous streaks crossing the top/bottom bar zones make refraction and dispersion visible.
+        val streakColor = if (dark) Color.White.copy(alpha = 0.075f) else Color.White.copy(alpha = 0.42f)
+        val streakStroke = 2.0.dp.toPx()
+        drawLine(
+            color = streakColor,
+            start = Offset(-size.width * 0.05f, size.height * 0.075f),
+            end = Offset(size.width * 1.05f, size.height * 0.025f),
+            strokeWidth = streakStroke,
+        )
+        drawLine(
+            color = streakColor.copy(alpha = streakColor.alpha * 0.65f),
+            start = Offset(-size.width * 0.05f, size.height * 0.115f),
+            end = Offset(size.width * 1.05f, size.height * 0.060f),
+            strokeWidth = streakStroke * 0.7f,
+        )
+        drawLine(
+            color = streakColor,
+            start = Offset(-size.width * 0.05f, size.height * 0.905f),
+            end = Offset(size.width * 1.05f, size.height * 0.955f),
+            strokeWidth = streakStroke,
+        )
+
+        val ringColor = if (dark) Color.White.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.58f)
+        val ringStroke = 1.4.dp.toPx()
         drawCircle(ringColor, radius = size.width * 0.20f, center = Offset(size.width * 0.86f, size.height * 0.16f), style = Stroke(ringStroke))
         drawCircle(ringColor.copy(alpha = ringColor.alpha * 0.7f), radius = size.width * 0.27f, center = Offset(size.width * 0.86f, size.height * 0.16f), style = Stroke(ringStroke))
         drawCircle(ringColor, radius = size.width * 0.24f, center = Offset(size.width * 0.14f, size.height * 0.62f), style = Stroke(ringStroke))
         drawCircle(ringColor, radius = size.width * 0.18f, center = Offset(size.width * 0.78f, size.height * 0.90f), style = Stroke(ringStroke))
 
-        val dotColor = if (dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.50f)
-        drawCircle(dotColor, radius = 2.2.dp.toPx(), center = Offset(size.width * 0.24f, size.height * 0.13f))
-        drawCircle(dotColor, radius = 1.6.dp.toPx(), center = Offset(size.width * 0.66f, size.height * 0.30f))
-        drawCircle(dotColor, radius = 2.0.dp.toPx(), center = Offset(size.width * 0.90f, size.height * 0.56f))
-        drawCircle(dotColor, radius = 1.8.dp.toPx(), center = Offset(size.width * 0.38f, size.height * 0.78f))
+        val dotColor = if (dark) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.68f)
+        drawCircle(dotColor, radius = 2.4.dp.toPx(), center = Offset(size.width * 0.24f, size.height * 0.13f))
+        drawCircle(dotColor, radius = 1.8.dp.toPx(), center = Offset(size.width * 0.66f, size.height * 0.30f))
+        drawCircle(dotColor, radius = 2.2.dp.toPx(), center = Offset(size.width * 0.90f, size.height * 0.56f))
+        drawCircle(dotColor, radius = 2.0.dp.toPx(), center = Offset(size.width * 0.38f, size.height * 0.78f))
     }
 }
 
@@ -146,27 +188,41 @@ fun GlassTopBar(
     onBack: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
 ) {
-    val dark = isSystemInDarkTheme()
+    // Follow the app's selected theme, never the system night mode.
+    val dark = LocalMaliyarDark.current
     val shape = remember { PrismalRoundedRectangle(29.dp) }
     val density = LocalDensity.current
-    val edgeColor = if (dark) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.65f)
-    val tint = if (dark) Color(0xFF124039) else Color(0xFFF4FFFB)
-    val surface = if (dark) Color(0xFF0A1411).copy(alpha = 0.30f) else Color.White.copy(alpha = 0.28f)
+    val edgeColor = if (dark) Color.White.copy(alpha = 0.26f) else Color.White.copy(alpha = 0.78f)
+    val tint = if (dark) Color(0xFF0E2E28) else Color(0xFFF7FFFC)
+    val surface = if (dark) {
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.50f)
+    } else {
+        Color.White.copy(alpha = 0.44f)
+    }
 
     PrismalGlassSurface(
         backdrop = backdrop,
         modifier = modifier
             .fillMaxWidth()
             .height(58.dp)
+            .shadow(
+                elevation = 12.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = Color.Black.copy(alpha = if (dark) 0.35f else 0.12f),
+                spotColor = Color.Black.copy(alpha = if (dark) 0.40f else 0.16f),
+            )
             .border(BorderStroke(1.dp, edgeColor), shape),
         shape = { shape },
-        blurRadius = 14.dp,
+        blurRadius = 18.dp,
         tint = tint,
-        tintAlpha = 0.24f,
+        tintAlpha = 0.20f,
         surfaceColor = surface,
-        saturation = 1.7f,
-        refractionHeightPx = with(density) { 18.dp.toPx() },
-        refractionAmountPx = with(density) { 30.dp.toPx() },
+        brightness = if (dark) 0.02f else 0.0f,
+        saturation = 1.85f,
+        refractionHeightPx = with(density) { 22.dp.toPx() },
+        refractionAmountPx = with(density) { 38.dp.toPx() },
+        depthEffect = true,
     ) {
         Row(
             modifier = Modifier
@@ -249,7 +305,11 @@ private fun BrandMark() {
     }
 }
 
-/** Four-tab liquid-glass bottom bar with draggable droplet. */
+/**
+ * Four-tab liquid-glass bottom bar with draggable droplet. Prismal's tab component reads
+ * [androidx.compose.foundation.isSystemInDarkTheme] internally, so the configuration is
+ * scoped to the app's selected theme to keep its tint/contrast correct in every combination.
+ */
 @Composable
 fun GlassBottomBar(
     backdrop: PrismalBackdrop,
@@ -257,46 +317,56 @@ fun GlassBottomBar(
     onSelect: (MainTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val dark = LocalMaliyarDark.current
+    val configuration = LocalConfiguration.current
+    val appConfiguration = remember(configuration, dark) {
+        Configuration(configuration).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        }
+    }
     val currentTab = rememberUpdatedState(selectedTab)
     // Stable lambda identity: Prismal keys its remember/LaunchedEffect on this parameter.
     val selectedTabIndex = remember { { currentTab.value.ordinal } }
 
-    PrismalGlassBottomTabs(
-        selectedTabIndex = selectedTabIndex,
-        onTabSelected = { index ->
-            MainTab.entries.getOrNull(index)?.let(onSelect)
-        },
-        backdrop = backdrop,
-        tabsCount = MainTab.entries.size,
-        modifier = modifier.fillMaxWidth(),
-        tintDropletContent = false,
-        blurRadius = 12.dp,
-        refractionHeight = 18.dp,
-        refractionAmount = 30.dp,
-        dropletChromaticAberration = 0.35f,
-    ) {
-        MainTab.entries.forEachIndexed { index, tab ->
-            PrismalGlassBottomTab(onClick = { onSelect(tab) }) {
-                val highlightedIndex = LocalPrismalBottomTabHighlightedIndex.current()
-                val isSelected = highlightedIndex == index
-                val tint = if (isSelected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+    CompositionLocalProvider(LocalConfiguration provides appConfiguration) {
+        PrismalGlassBottomTabs(
+            selectedTabIndex = selectedTabIndex,
+            onTabSelected = { index ->
+                MainTab.entries.getOrNull(index)?.let(onSelect)
+            },
+            backdrop = backdrop,
+            tabsCount = MainTab.entries.size,
+            modifier = modifier.fillMaxWidth(),
+            tintDropletContent = false,
+            blurRadius = 14.dp,
+            refractionHeight = 20.dp,
+            refractionAmount = 34.dp,
+            dropletChromaticAberration = 0.45f,
+        ) {
+            MainTab.entries.forEachIndexed { index, tab ->
+                PrismalGlassBottomTab(onClick = { onSelect(tab) }) {
+                    val highlightedIndex = LocalPrismalBottomTabHighlightedIndex.current()
+                    val isSelected = highlightedIndex == index
+                    val tint = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = tab.label,
+                        tint = tint,
+                        modifier = Modifier.size(23.dp),
+                    )
+                    Text(
+                        text = tab.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = tint,
+                        maxLines = 1,
+                    )
                 }
-                Icon(
-                    imageVector = tab.icon,
-                    contentDescription = tab.label,
-                    tint = tint,
-                    modifier = Modifier.size(22.dp),
-                )
-                Text(
-                    text = tab.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = tint,
-                    maxLines = 1,
-                )
             }
         }
     }
@@ -309,6 +379,7 @@ fun GlassFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val dark = LocalMaliyarDark.current
     val shape: Shape = remember { PrismalCapsule() }
     val density = LocalDensity.current
     PrismalGlassSurface(
@@ -316,15 +387,23 @@ fun GlassFab(
         onClick = onClick,
         modifier = modifier
             .size(60.dp)
-            .border(1.dp, Color.White.copy(alpha = 0.45f), shape),
+            .shadow(
+                elevation = 10.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = Color.Black.copy(alpha = if (dark) 0.40f else 0.18f),
+                spotColor = Color.Black.copy(alpha = if (dark) 0.45f else 0.22f),
+            )
+            .border(1.dp, Color.White.copy(alpha = if (dark) 0.32f else 0.55f), shape),
         shape = { shape },
-        blurRadius = 10.dp,
+        blurRadius = 12.dp,
         tint = MaterialTheme.colorScheme.primary,
-        tintAlpha = 0.35f,
-        surfaceColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.76f),
+        tintAlpha = 0.30f,
+        surfaceColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
         saturation = 1.8f,
-        refractionHeightPx = with(density) { 20.dp.toPx() },
-        refractionAmountPx = with(density) { 32.dp.toPx() },
+        refractionHeightPx = with(density) { 22.dp.toPx() },
+        refractionAmountPx = with(density) { 34.dp.toPx() },
+        depthEffect = true,
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(
